@@ -4,5 +4,5 @@
     "types": ["vitest/globals"],
     "noEmit": true
   },
-  "include": ["tests/**/*.ts", "packages/engine/src/**/*.ts"]
+  "include": ["tests/**/*.ts", "packages/engine/src/**/*.ts", "examples/**/*.ts"]
 }

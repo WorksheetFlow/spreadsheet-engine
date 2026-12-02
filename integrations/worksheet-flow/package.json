@@ -1,0 +1,25 @@
+{
+  "name": "@worksheet-flow/spreadsheet-engine-binding",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "@worksheet-flow/contracts": "0.1.0",
+    "@worksheet-flow/spreadsheet-engine": "0.0.1"
+  },
+  "peerDependenciesMeta": {
+    "@worksheet-flow/contracts": {
+      "optional": true
+    }
+  }
+}

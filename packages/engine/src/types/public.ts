@@ -2,6 +2,7 @@
 export type WorkbookId = string & { readonly __brand: 'WorkbookId' };
 export type WorksheetId = string & { readonly __brand: 'WorksheetId' };
 export type CellAddress = string;
+export type RangeAddress = string;
 
 /** Raw cell input. Formula support is represented separately and not evaluated yet. */
 export type CellValue = string | number | boolean | null;
@@ -14,14 +15,13 @@ export interface CellSnapshot {
   readonly content: CellContent;
 }
 
-
 export interface WorksheetSnapshot {
   readonly id: WorksheetId;
   readonly name: string;
-  /** Only non-empty cells are included; snapshots are sparse. */
+  readonly rowCount: number;
+  readonly columnCount: number;
   readonly cells: readonly CellSnapshot[];
 }
-
 
 export interface WorkbookSnapshot {
   readonly id: WorkbookId;
@@ -29,12 +29,39 @@ export interface WorkbookSnapshot {
   readonly worksheets: readonly WorksheetSnapshot[];
 }
 
+export interface CreateWorkbookInput {
+  readonly worksheetName?: string;
+  readonly rows?: readonly (readonly CellValue[])[];
+}
+
+export interface SetCellValueOperation {
+  readonly kind: 'setCellValue';
+  readonly worksheetId: WorksheetId;
+  readonly address: CellAddress;
+  readonly value: CellValue;
+}
+
+export interface RemoveEmptyRowsOperation {
+  readonly kind: 'removeEmptyRows';
+  readonly worksheetId: WorksheetId;
+  readonly preserveLeadingRows?: number;
+}
+
+export type EngineOperation = SetCellValueOperation | RemoveEmptyRowsOperation;
+
+export type OperationResult =
+  | { readonly kind: 'setCellValue'; readonly snapshot: WorkbookSnapshot }
+  | {
+      readonly kind: 'removeEmptyRows';
+      readonly snapshot: WorkbookSnapshot;
+      readonly removedRows: number;
+    };
 
 export interface EngineCapabilities {
   readonly workbookSnapshots: true;
   readonly worksheetSnapshots: true;
   readonly sparseCells: true;
   readonly formulas: false;
-  readonly operations: false;
+  readonly operations: true;
   readonly events: false;
 }

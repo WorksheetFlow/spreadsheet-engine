@@ -3,10 +3,13 @@
   "private": true,
   "version": "0.0.1",
   "packageManager": "pnpm@10.10.0",
-  "engines": { "node": ">=22.0.0" },
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "build": "pnpm --filter @worksheet-flow/spreadsheet-engine build",
     "test": "vitest run",
+    "test:engine-binding": "node scripts/check-engine-binding.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p packages/engine/tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint .",
