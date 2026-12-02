@@ -1,7 +1,7 @@
 {
   "name": "spreadsheet-engine-workspace",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.0.1-alpha",
   "packageManager": "pnpm@10.10.0",
   "engines": {
     "node": ">=22.0.0"
