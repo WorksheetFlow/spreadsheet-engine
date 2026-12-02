@@ -7,18 +7,28 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const engine = join(root, 'packages', 'engine');
 const [outputDirectory, releaseTag] = process.argv.slice(2);
 if (!outputDirectory || !releaseTag) {
-  throw new Error('Usage: node scripts/prepare-github-package.mjs <new-directory> <vX.Y.Z>');
+  throw new Error('Usage: node scripts/prepare-github-package.mjs <new-directory> <vX.Y.Z[-pre]>');
 }
 
-const { version, exports, type, sideEffects } = JSON.parse(
-  readFileSync(join(engine, 'package.json'), 'utf8'),
-);
-if (
-  typeof version !== 'string' ||
-  !/^\d+\.\d+\.\d+$/.test(version) ||
-  releaseTag !== `v${version}`
-) {
-  throw new Error(`Release tag must be v${version} to match the Engine package version.`);
+const [, baseVersion, prerelease] =
+  /^v((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2})(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(
+    releaseTag,
+  ) ?? [];
+if (!baseVersion || prerelease?.split('.').some((part) => /^0\d+$/.test(part))) {
+  throw new Error('Expected a release tag like v0.0.1 or v0.0.1-alpha.1.');
+}
+
+const version = releaseTag.slice(1);
+const {
+  version: packageVersion,
+  exports,
+  type,
+  sideEffects,
+} = JSON.parse(readFileSync(join(engine, 'package.json'), 'utf8'));
+if (packageVersion !== baseVersion && packageVersion !== version) {
+  throw new Error(
+    `Release tag ${releaseTag} does not match Engine package version ${packageVersion}.`,
+  );
 }
 
 for (const entrypoint of [exports['.'].import, exports['.'].types]) {
@@ -46,7 +56,7 @@ const manifest = {
   sideEffects,
   exports,
   files: ['dist', 'LICENSE'],
-  publishConfig: { registry: 'https://npm.pkg.github.com' },
+  publishConfig: { registry: 'https://npm.pkg.github.com', tag: prerelease ? 'next' : 'latest' },
 };
 writeFileSync(join(output, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, {
   flag: 'wx',

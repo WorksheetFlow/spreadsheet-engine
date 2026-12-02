@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Published Engine version to install (for example, 0.0.1)
+        description: Published Engine version to install (for example, 0.0.1-alpha)
         required: true
         type: string
 
@@ -45,12 +45,15 @@ jobs:
         run: |
           node scripts/prepare-github-package.mjs "$RUNNER_TEMP/engine-package" "$GITHUB_REF_NAME"
           npm pack "$RUNNER_TEMP/engine-package" --pack-destination "$RUNNER_TEMP" --ignore-scripts
+          dist_tag=$(node -p 'require(process.argv[1]).publishConfig.tag' "$RUNNER_TEMP/engine-package/package.json")
           echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
       - name: Publish Engine archive
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PACKAGE_VERSION: ${{ steps.pack.outputs.version }}
-        run: npm publish "$RUNNER_TEMP/worksheetflow-spreadsheet-engine-$PACKAGE_VERSION.tgz" --registry=https://npm.pkg.github.com --ignore-scripts
+          PACKAGE_DIST_TAG: ${{ steps.pack.outputs.dist_tag }}
+        run: npm publish "$RUNNER_TEMP/worksheetflow-spreadsheet-engine-$PACKAGE_VERSION.tgz" --registry=https://npm.pkg.github.com --tag "$PACKAGE_DIST_TAG" --ignore-scripts
 
   verify-install:
     needs: publish
@@ -69,8 +72,8 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PACKAGE_VERSION: ${{ inputs.version || needs.publish.outputs.version }}
         run: |
-          if [[ ! "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo 'Use an exact Engine version such as 0.0.1.' >&2
+          if [[ ! "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo 'Use an exact Engine version such as 0.0.1 or 0.0.1-alpha.' >&2
             exit 1
           fi
           cd "$(mktemp -d)"
@@ -78,6 +81,9 @@ jobs:
           npm install --save-exact --ignore-scripts --no-audit --no-fund "@worksheetflow/spreadsheet-engine@$PACKAGE_VERSION"
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
           import { createSpreadsheetEngine } from '@worksheetflow/spreadsheet-engine';
+          const metadata = JSON.parse(readFileSync('node_modules/@worksheetflow/spreadsheet-engine/package.json', 'utf8'));
+          assert.equal(metadata.version, process.env.PACKAGE_VERSION);
           assert.equal(createSpreadsheetEngine().createWorkbook().revision, 0);
           NODE
