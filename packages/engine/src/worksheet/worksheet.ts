@@ -13,15 +13,22 @@ import type {
 } from '../types/public.js';
 
 const MAX_READ_CELLS = 1_000_000;
+const MAX_WRITE_CELLS = 1_000_000;
 
 type Row = Map<number, StoredCellValue>;
 
 export interface Worksheet {
   readonly id: WorksheetId;
-  readonly name: string;
+  name: string;
   rowCount: number;
   columnCount: number;
   rows: Map<number, Row>;
+}
+
+export function assertWorksheetName(name: unknown): asserts name is string {
+  if (typeof name !== 'string' || name.trim() === '') {
+    throw new EngineError('INVALID_INPUT', 'Worksheet name must not be blank.');
+  }
 }
 
 export function createWorksheet(id: WorksheetId, input: CreateWorkbookInput): Worksheet {
@@ -29,9 +36,7 @@ export function createWorksheet(id: WorksheetId, input: CreateWorkbookInput): Wo
     throw new EngineError('INVALID_INPUT', 'Expected workbook creation options.');
   }
   const { worksheetName = 'Sheet1', rows = [] } = input;
-  if (typeof worksheetName !== 'string' || worksheetName.trim() === '') {
-    throw new EngineError('INVALID_INPUT', 'Worksheet name must not be blank.');
-  }
+  assertWorksheetName(worksheetName);
   if (!Array.isArray(rows) || rows.length > MAX_ROWS) {
     throw new EngineError('INVALID_INPUT', `Expected an array of up to ${MAX_ROWS} rows.`);
   }
@@ -107,6 +112,89 @@ export function setCellValue(
     worksheet.columnCount = Math.max(worksheet.columnCount, column + 1);
   }
   return true;
+}
+
+export function setRangeValues(
+  worksheet: Worksheet,
+  range: RangeAddress,
+  values: readonly (readonly CellValue[])[],
+): boolean {
+  const { start, end } = parseRangeAddress(range);
+  const height = end.row - start.row + 1;
+  const width = end.column - start.column + 1;
+  if (height * width > MAX_WRITE_CELLS) {
+    throw new EngineError(
+      'WRITE_LIMIT_EXCEEDED',
+      'Write a smaller range of up to 1,000,000 cells.',
+    );
+  }
+  if (!Array.isArray(values) || values.length !== height) {
+    throw new EngineError('INVALID_INPUT', 'Value matrix must match the range dimensions.');
+  }
+  const validated = Array.from({ length: height }, (_, rowIndex) => {
+    const row = values[rowIndex];
+    if (!Array.isArray(row) || row.length !== width) {
+      throw new EngineError('INVALID_INPUT', 'Value matrix must match the range dimensions.');
+    }
+    return Array.from({ length: width }, (_, columnIndex) => {
+      const value: unknown = row[columnIndex];
+      assertCellValue(value);
+      return value;
+    });
+  });
+
+  let changed = false;
+  for (const [rowIndex, row] of validated.entries()) {
+    for (const [columnIndex, value] of row.entries()) {
+      const position = { row: start.row + rowIndex, column: start.column + columnIndex };
+      if (setCellValue(worksheet, position, value)) changed = true;
+    }
+  }
+  return changed;
+}
+
+export function editWorksheetAxis(
+  worksheet: Worksheet,
+  axis: 'row' | 'column',
+  action: 'insert' | 'delete',
+  index: number,
+  count: number,
+): void {
+  const extent = axis === 'row' ? worksheet.rowCount : worksheet.columnCount;
+  const limit = axis === 'row' ? MAX_ROWS : MAX_COLUMNS;
+  if (!Number.isSafeInteger(index) || index < 1 || !Number.isSafeInteger(count) || count < 1) {
+    throw new EngineError('INVALID_INPUT', 'Index and count must be positive safe integers.');
+  }
+  const offset = index - 1;
+  const inserting = action === 'insert';
+  if (offset > extent || count > (inserting ? limit - extent : extent - offset)) {
+    throw new EngineError('INVALID_INPUT', 'Row or column edit is outside the allowed extent.');
+  }
+
+  function shift(position: number): number | undefined {
+    if (position < offset) return position;
+    if (inserting) return position + count;
+    return position < offset + count ? undefined : position - count;
+  }
+
+  const rows = new Map<number, Row>();
+  for (const [rowIndex, row] of worksheet.rows) {
+    if (axis === 'row') {
+      const shifted = shift(rowIndex);
+      if (shifted !== undefined) rows.set(shifted, row);
+    } else {
+      const columns: Row = new Map();
+      for (const [columnIndex, value] of row) {
+        const shifted = shift(columnIndex);
+        if (shifted !== undefined) columns.set(shifted, value);
+      }
+      if (columns.size > 0) rows.set(rowIndex, columns);
+    }
+  }
+  worksheet.rows = rows;
+  const newExtent = extent + (inserting ? count : -count);
+  if (axis === 'row') worksheet.rowCount = newExtent;
+  else worksheet.columnCount = newExtent;
 }
 
 function entriesByIndex<Value>(entries: Map<number, Value>): [number, Value][] {

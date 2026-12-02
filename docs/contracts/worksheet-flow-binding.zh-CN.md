@@ -41,4 +41,6 @@ const { value } = await binding.invoke({
 - 工作流仅支持 `removeEmptyRows`。`preserveLeadingRows` 可省略，默认 `0`，必须是非负安全整数。CSV 有表头时传 `1`；未知参数会被拒绝。
 - 响应回传 `workbook`，`value` 为 `{ kind: 'removeEmptyRows', snapshot, removedRows }`。通过基础 `EngineBinding` 调用时，`value` 的类型是 `unknown`，消费前须做类型检查。失败通过 `EngineError` 拒绝，且不修改工作簿。
 
+注册时工作簿必须恰好有一张工作表。之后新增工作表或改名，不会改变引用绑定的工作表 ID。删除绑定的工作表后，调用将以 `WORKSHEET_NOT_FOUND` 失败，不会转到其他工作表。适配器不暴露引擎的范围、工作表或行列操作。
+
 M5 Pack 和 Runtime 已使用真实适配器验证，不访问引擎内部。相邻仓库的[运行时交接文档](../../../worksheet-flow/docs/m5-workflow-handoff.md)记录制品命令，[Desktop 装配说明](../../../worksheet-flow-desktop/docs/m5-csv.md)记录原生组合步骤。

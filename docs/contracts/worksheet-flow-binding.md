@@ -41,4 +41,6 @@ const { value } = await binding.invoke({
 - The only supported workflow operation name is `removeEmptyRows`. Its optional `preserveLeadingRows` parameter defaults to `0` and must be a non-negative safe integer. Set it to `1` for a CSV header; unknown parameters are rejected.
 - The response echoes `workbook`, and `value` contains `{ kind: 'removeEmptyRows', snapshot, removedRows }`. Invocations through the base `EngineBinding` type see `value` as `unknown`; narrow it before consuming it. Failures reject with `EngineError` and leave the workbook unchanged.
 
+Registration requires exactly one worksheet. The reference stays bound to that worksheet ID even if sheets are later added or renamed. Removing the bound sheet makes invocations fail with `WORKSHEET_NOT_FOUND`; no operation is redirected to another sheet. The adapter does not expose the Engine's range, worksheet, or row/column operations.
+
 The verified M5 Pack and Runtime use this adapter without importing Engine internals. See the [Runtime handoff](../../../worksheet-flow/docs/m5-workflow-handoff.md) for their artifact command, and [Desktop staging](../../../worksheet-flow-desktop/docs/m5-csv.md) for the native composition steps. These links assume adjacent repositories.

@@ -12,3 +12,5 @@ All notable changes will be documented here.
 - Documented public API semantics, structured errors, and the remaining M1 integration work.
 - Added a separately packaged Workflow `EngineBinding`, pinned Contracts CI artifact, and isolated type and runtime checks for the real adapter.
 - Added a bilingual documentation index, API and integration guides, and standalone validation instructions.
+- Completed E1 with atomic range writes, worksheet add/rename/remove, and sparse row/column insertion and deletion. The optional M5 binding remains scoped to its registered worksheet.
+- Added tag-based GitHub Packages publication and installation smoke checks for the standalone Engine.

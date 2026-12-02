@@ -1,0 +1,83 @@
+name: GitHub Packages
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published Engine version to install (for example, 0.0.1)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  publish:
+    if: github.event_name == 'push' && github.repository == 'WorksheetFlow/spreadsheet-engine'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency: publish-${{ github.ref }}
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.10.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: '@worksheetflow'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - name: Pack Engine for GitHub Packages
+        id: pack
+        run: |
+          node scripts/prepare-github-package.mjs "$RUNNER_TEMP/engine-package" "$GITHUB_REF_NAME"
+          npm pack "$RUNNER_TEMP/engine-package" --pack-destination "$RUNNER_TEMP" --ignore-scripts
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Publish Engine archive
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_VERSION: ${{ steps.pack.outputs.version }}
+        run: npm publish "$RUNNER_TEMP/worksheetflow-spreadsheet-engine-$PACKAGE_VERSION.tgz" --registry=https://npm.pkg.github.com --ignore-scripts
+
+  verify-install:
+    needs: publish
+    if: ${{ !cancelled() && github.repository == 'WorksheetFlow/spreadsheet-engine' && (github.event_name == 'workflow_dispatch' || needs.publish.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      packages: read
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@worksheetflow'
+      - name: Install published version in a fresh consumer
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_VERSION: ${{ inputs.version || needs.publish.outputs.version }}
+        run: |
+          if [[ ! "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Use an exact Engine version such as 0.0.1.' >&2
+            exit 1
+          fi
+          cd "$(mktemp -d)"
+          printf '%s\n' '{"name":"engine-install-smoke","private":true}' > package.json
+          npm install --save-exact --ignore-scripts --no-audit --no-fund "@worksheetflow/spreadsheet-engine@$PACKAGE_VERSION"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { createSpreadsheetEngine } from '@worksheetflow/spreadsheet-engine';
+          assert.equal(createSpreadsheetEngine().createWorkbook().revision, 0);
+          NODE

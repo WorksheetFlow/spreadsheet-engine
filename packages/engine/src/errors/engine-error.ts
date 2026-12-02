@@ -5,6 +5,7 @@ export type EngineErrorCode =
   | 'INVALID_ADDRESS'
   | 'INVALID_RANGE'
   | 'READ_LIMIT_EXCEEDED'
+  | 'WRITE_LIMIT_EXCEEDED'
   | 'UNKNOWN_OPERATION';
 
 export class EngineError extends Error {

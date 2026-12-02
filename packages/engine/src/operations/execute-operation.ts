@@ -2,9 +2,25 @@ import { assertCellValue } from '../cell/value.js';
 import { EngineError } from '../errors/engine-error.js';
 import { parseCellAddress } from '../range/address.js';
 import type { EngineOperation, OperationResult } from '../types/public.js';
-import { getWorksheet, snapshotWorkbook } from '../workbook/workbook.js';
+import {
+  addWorksheet,
+  getWorksheet,
+  removeWorksheet,
+  renameWorksheet,
+  snapshotWorkbook,
+} from '../workbook/workbook.js';
 import type { Workbook } from '../workbook/workbook.js';
-import { removeEmptyRows, setCellValue } from '../worksheet/worksheet.js';
+import {
+  editWorksheetAxis,
+  removeEmptyRows,
+  setCellValue,
+  setRangeValues,
+} from '../worksheet/worksheet.js';
+
+function commitSnapshot(workbook: Workbook, changed: boolean) {
+  if (changed) workbook.revision += 1;
+  return snapshotWorkbook(workbook);
+}
 
 export function executeOperation(workbook: Workbook, operation: EngineOperation): OperationResult {
   switch (operation?.kind) {
@@ -12,8 +28,40 @@ export function executeOperation(workbook: Workbook, operation: EngineOperation)
       const worksheet = getWorksheet(workbook, operation.worksheetId);
       const position = parseCellAddress(operation.address);
       assertCellValue(operation.value);
-      if (setCellValue(worksheet, position, operation.value)) workbook.revision += 1;
-      return Object.freeze({ kind: operation.kind, snapshot: snapshotWorkbook(workbook) });
+      const changed = setCellValue(worksheet, position, operation.value);
+      return Object.freeze({ kind: operation.kind, snapshot: commitSnapshot(workbook, changed) });
+    }
+    case 'setRangeValues': {
+      const worksheet = getWorksheet(workbook, operation.worksheetId);
+      const changed = setRangeValues(worksheet, operation.range, operation.values);
+      return Object.freeze({ kind: operation.kind, snapshot: commitSnapshot(workbook, changed) });
+    }
+    case 'addWorksheet': {
+      const worksheetId = addWorksheet(workbook, operation);
+      return Object.freeze({
+        kind: operation.kind,
+        snapshot: commitSnapshot(workbook, true),
+        worksheetId,
+      });
+    }
+    case 'renameWorksheet': {
+      const changed = renameWorksheet(workbook, operation.worksheetId, operation.name);
+      return Object.freeze({ kind: operation.kind, snapshot: commitSnapshot(workbook, changed) });
+    }
+    case 'removeWorksheet': {
+      removeWorksheet(workbook, operation.worksheetId);
+      return Object.freeze({ kind: operation.kind, snapshot: commitSnapshot(workbook, true) });
+    }
+    case 'insertRows':
+    case 'deleteRows':
+    case 'insertColumns':
+    case 'deleteColumns': {
+      const { kind, worksheetId, index, count = 1 } = operation;
+      const worksheet = getWorksheet(workbook, worksheetId);
+      const axis = kind === 'insertRows' || kind === 'deleteRows' ? 'row' : 'column';
+      const action = kind === 'insertRows' || kind === 'insertColumns' ? 'insert' : 'delete';
+      editWorksheetAxis(worksheet, axis, action, index, count);
+      return Object.freeze({ kind, snapshot: commitSnapshot(workbook, true) });
     }
     case 'removeEmptyRows': {
       const worksheet = getWorksheet(workbook, operation.worksheetId);
@@ -25,10 +73,9 @@ export function executeOperation(workbook: Workbook, operation: EngineOperation)
         );
       }
       const removedRows = removeEmptyRows(worksheet, preserveLeadingRows);
-      if (removedRows > 0) workbook.revision += 1;
       return Object.freeze({
         kind: operation.kind,
-        snapshot: snapshotWorkbook(workbook),
+        snapshot: commitSnapshot(workbook, removedRows > 0),
         removedRows,
       });
     }

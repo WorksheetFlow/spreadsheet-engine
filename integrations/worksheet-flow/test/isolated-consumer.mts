@@ -81,3 +81,27 @@ assert(
   noProtection.value.removedRows === 1,
   'Omitted parameters did not default to no protection.',
 );
+
+const added = engine.applyOperation(initial.id, {
+  kind: 'addWorksheet',
+  name: 'Notes',
+  rows: [[''], [], ['Untouched']],
+});
+assert(added.kind === 'addWorksheet', 'Expected the new worksheet ID from the packaged engine.');
+try {
+  adapter.registerWorkbook(initial.id);
+  throw new Error('Multi-sheet registration was accepted.');
+} catch (error) {
+  assert(
+    error instanceof EngineError && error.code === 'INVALID_INPUT',
+    'Wrong registration error.',
+  );
+}
+const scoped = await adapter.invoke(request);
+assert(
+  scoped.value.removedRows === 0,
+  'A registered operation must still target its original sheet.',
+);
+assert(scoped.value.snapshot.worksheets[1]?.rowCount === 3, 'Another worksheet was changed.');
+engine.applyOperation(initial.id, { kind: 'removeWorksheet', worksheetId: worksheet.id });
+await assertRejected(binding, request, 'WORKSHEET_NOT_FOUND');

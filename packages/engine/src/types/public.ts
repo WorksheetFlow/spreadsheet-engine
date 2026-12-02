@@ -41,21 +41,81 @@ export interface SetCellValueOperation {
   readonly value: CellValue;
 }
 
+export interface SetRangeValuesOperation {
+  readonly kind: 'setRangeValues';
+  readonly worksheetId: WorksheetId;
+  readonly range: RangeAddress;
+  readonly values: readonly (readonly CellValue[])[];
+}
+
+export interface AddWorksheetOperation {
+  readonly kind: 'addWorksheet';
+  readonly name: string;
+  readonly rows?: readonly (readonly CellValue[])[];
+}
+
+export interface RenameWorksheetOperation {
+  readonly kind: 'renameWorksheet';
+  readonly worksheetId: WorksheetId;
+  readonly name: string;
+}
+
+export interface RemoveWorksheetOperation {
+  readonly kind: 'removeWorksheet';
+  readonly worksheetId: WorksheetId;
+}
+
+interface EditAxisInput {
+  readonly worksheetId: WorksheetId;
+  readonly index: number;
+  readonly count?: number;
+}
+
+export interface InsertRowsOperation extends EditAxisInput {
+  readonly kind: 'insertRows';
+}
+
+export interface DeleteRowsOperation extends EditAxisInput {
+  readonly kind: 'deleteRows';
+}
+
+export interface InsertColumnsOperation extends EditAxisInput {
+  readonly kind: 'insertColumns';
+}
+
+export interface DeleteColumnsOperation extends EditAxisInput {
+  readonly kind: 'deleteColumns';
+}
+
 export interface RemoveEmptyRowsOperation {
   readonly kind: 'removeEmptyRows';
   readonly worksheetId: WorksheetId;
   readonly preserveLeadingRows?: number;
 }
 
-export type EngineOperation = SetCellValueOperation | RemoveEmptyRowsOperation;
+export type EngineOperation =
+  | SetCellValueOperation
+  | SetRangeValuesOperation
+  | AddWorksheetOperation
+  | RenameWorksheetOperation
+  | RemoveWorksheetOperation
+  | InsertRowsOperation
+  | DeleteRowsOperation
+  | InsertColumnsOperation
+  | DeleteColumnsOperation
+  | RemoveEmptyRowsOperation;
+
+interface SnapshotResult<Kind extends EngineOperation['kind']> {
+  readonly kind: Kind;
+  readonly snapshot: WorkbookSnapshot;
+}
+
+type SnapshotOnlyKind = Exclude<EngineOperation['kind'], 'addWorksheet' | 'removeEmptyRows'>;
 
 export type OperationResult =
-  | { readonly kind: 'setCellValue'; readonly snapshot: WorkbookSnapshot }
-  | {
-      readonly kind: 'removeEmptyRows';
-      readonly snapshot: WorkbookSnapshot;
-      readonly removedRows: number;
-    };
+  | { [Kind in SnapshotOnlyKind]: SnapshotResult<Kind> }[SnapshotOnlyKind]
+  | (SnapshotResult<'addWorksheet'> & { readonly worksheetId: WorksheetId })
+  | (SnapshotResult<'removeEmptyRows'> & { readonly removedRows: number });
 
 export interface EngineCapabilities {
   readonly workbookSnapshots: true;

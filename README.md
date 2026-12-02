@@ -6,7 +6,7 @@ A standalone TypeScript spreadsheet core for WorksheetFlow and other consumers. 
 
 ## Status
 
-The first M1 engine slice is available: create a one-sheet workbook from table values, read immutable snapshots or A1 ranges, write a cell, and remove empty rows while preserving headers. The optional WorksheetFlow adapter is separate from the core. Formula evaluation and CSV/XLSX I/O are not supported by the Engine.
+The E1 core supports in-memory workbooks with multiple worksheets, immutable snapshots, A1 cell and range reads and writes, worksheet lifecycle operations, row and column edits, and header-protected empty-row removal. The optional WorksheetFlow adapter is separate from the core and still exposes only the CSV cleanup operation. Formula evaluation and CSV/XLSX I/O are not supported by the Engine.
 
 ## Prerequisites
 
@@ -50,7 +50,7 @@ pnpm build
 pnpm -C packages/engine pack --pack-destination ../../dist
 ```
 
-Install the resulting `.tgz` in the consumer (the package is not published to npm), then import from `@worksheet-flow/spreadsheet-engine`. See the [source example](examples/basic-usage.ts) and the [local validation guide](docs/development/local-validation.md) for a standalone run.
+Install the resulting `.tgz` in the consumer, then import from `@worksheet-flow/spreadsheet-engine`. See the [source example](examples/basic-usage.ts) and the [local validation guide](docs/development/local-validation.md) for a standalone run. For tagged releases and registry installs under `@worksheetflow/spreadsheet-engine`, see the [GitHub Packages guide](docs/development/github-packages.md).
 
 ```ts
 import { createSpreadsheetEngine } from '@worksheet-flow/spreadsheet-engine';

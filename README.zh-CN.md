@@ -6,7 +6,7 @@
 
 ## 当前能力
 
-M1 已实现：从表格值创建单工作表工作簿、读取不可变快照和 A1 范围、写入单元格，以及删除空行时保护表头。WorksheetFlow 适配器是单独的可选包。引擎不执行公式，也不负责 CSV/XLSX 读写。
+E1 引擎核心支持内存多工作表工作簿、不可变快照、A1 单元格和范围读写、工作表管理、行列插删，以及保留表头的空行删除。可选的 WorksheetFlow 适配器仍独立打包，且只暴露 CSV 清理操作。引擎不执行公式，也不负责 CSV/XLSX 读写。
 
 ## 环境与验证
 
@@ -26,7 +26,7 @@ pnpm build
 
 ## 快速上手
 
-在本仓库构建并打包。包未公开发布到 npm；在消费项目中安装生成的 `.tgz`：
+在本仓库构建并打包，在消费项目中安装生成的 `.tgz`。如需发布标签版或从 Registry 安装 `@worksheetflow/spreadsheet-engine`，见 [GitHub Packages 指南](docs/development/github-packages.zh-CN.md)：
 
 ```sh
 pnpm build
