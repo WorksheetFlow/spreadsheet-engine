@@ -31,6 +31,17 @@ if (createHash('sha256').update(contracts).digest('hex') !== pin.sha256) {
   throw new Error(`Contracts tarball SHA-256 does not match CI run ${pin.runId}.`);
 }
 
+function git(args) {
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+}
+
+const source = outputDirectory
+  ? {
+      repository: 'WorksheetFlow/spreadsheet-engine',
+      commit: git(['rev-parse', 'HEAD']),
+      dirty: Boolean(git(['status', '--porcelain'])),
+    }
+  : undefined;
 const typescript = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const typecheckFlags = [
   '--strict',
@@ -113,9 +124,27 @@ try {
   if (outputDirectory) {
     const destination = resolve(outputDirectory);
     mkdirSync(destination, { recursive: true });
-    for (const name of [engineArchive, adapterArchive]) {
-      copyFileSync(join(artifacts, name), join(destination, name));
+    const packages = {};
+    for (const [directory, file] of [
+      [join(root, 'packages', 'engine'), engineArchive],
+      [adapter, adapterArchive],
+    ]) {
+      const { name, version } = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
+      const bytes = readFileSync(join(artifacts, file));
+      writeFileSync(join(destination, file), bytes);
+      packages[name] = { version, file, sha256: createHash('sha256').update(bytes).digest('hex') };
     }
+    const evidence = {
+      schemaVersion: 1,
+      verifiedBy: 'spreadsheet-engine:test:engine-binding',
+      contractsSha256: pin.sha256,
+      source,
+      packages,
+    };
+    writeFileSync(
+      join(destination, 'engine-binding-evidence.json'),
+      `${JSON.stringify(evidence, null, 2)}\n`,
+    );
   }
   log(`EngineBinding verified with ${pin.packageName}@${pin.version} (CI run ${pin.runId}).`);
 } finally {

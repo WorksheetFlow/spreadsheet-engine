@@ -13,7 +13,7 @@ gh run download 46608918067 --repo WorksheetFlow/worksheet-flow --name worksheet
 pnpm test:engine-binding dist/contracts/worksheet-flow-contracts-0.1.0.tgz dist/worksheet-flow-binding
 ```
 
-验收先拒绝摘要不符的 `.tgz`，再构建并打包引擎，在独立目录安装两份制品后编译适配器。第二个独立项目安装三份包，通过真实 `EngineBinding` 执行供应商样例，验证恰好删除两行、保留字段文本与顺序，并确认被拒绝的调用不改变工作簿。可选的第二个参数指定已验证的引擎与适配器包的输出目录，不会复制私有 Contracts 制品。
+验收先拒绝摘要不符的 `.tgz`，再构建并打包引擎，在独立目录安装两份制品后编译适配器。第二个独立项目安装三份包，通过真实 `EngineBinding` 执行供应商样例，验证恰好删除两行、保留字段文本与顺序，并确认被拒绝的调用不改变工作簿。可选的第二个参数指定输出目录，保存两个已验证的 tarball 和 `engine-binding-evidence.json`，记录版本、SHA-256、Git 提交、工作区状态和固定的 Contracts 摘要。向 Runtime 交接时保留同次运行的凭据和 tarball；此处不复制私有 Contracts 制品。
 
 不要以同版本的本地构建替换 CI 制品。归档过期后，使用保留的、与 SHA-256 一致的副本，或从另一次已验证的 CI 运行更新锁定记录。
 

@@ -13,7 +13,7 @@ gh run download 46608918067 --repo WorksheetFlow/worksheet-flow --name worksheet
 pnpm test:engine-binding dist/contracts/worksheet-flow-contracts-0.1.0.tgz dist/worksheet-flow-binding
 ```
 
-The check rejects a mismatched `.tgz` before installation, builds and packs the Engine, and compiles the adapter against those two installed artifacts. It then typechecks and runs a separate consumer installed from all three tarballs. The consumer invokes the real adapter through `EngineBinding`, checks that the M5 supplier fixture removes two rows with its field text and order intact, and verifies that rejected calls do not mutate the workbook. The optional second argument saves the two verified Engine and adapter tarballs; it does not copy the private Contracts artifact.
+The check rejects a mismatched `.tgz` before installation, builds and packs the Engine, and compiles the adapter against those two installed artifacts. It then typechecks and runs a separate consumer installed from all three tarballs. The consumer invokes the real adapter through `EngineBinding`, checks that the M5 supplier fixture removes two rows with its field text and order intact, and verifies that rejected calls do not mutate the workbook. The optional second argument saves the two verified tarballs and `engine-binding-evidence.json` with their package versions, SHA-256, producing Git commit, checkout status, and Contracts pin. Keep this evidence alongside the tarballs for Runtime handoff. It does not copy the private Contracts artifact.
 
 Do not substitute a local build of the same Contracts version. If the CI artifact expires, use a retained copy with the pinned SHA-256 or deliberately update the pin from another verified producer run.
 
